@@ -33,12 +33,15 @@ test('저번달 필터는 직전 달 출고 차량만 표시하고 전체에서�
   assert.match(main,/dashboardMonthWindow=\(today=new Date\(\)\)=>\(\{previousStart:dashboardDateKey\(new Date\(today\.getFullYear\(\),today\.getMonth\(\)-1,1\)\),currentStart:dashboardDateKey\(new Date\(today\.getFullYear\(\),today\.getMonth\(\),1\)\)\}\)/);
   assert.match(main,/isVisibleBoardHistory=vehicle=>\{if\(!isClosedBoardVehicle\(vehicle\)\)return true;.*return Boolean\(date&&date>=previousStart\)/);
   assert.match(main,/isPreviousMonthBoardVehicle=vehicle=>\{if\(!vehicle\.isCheckedOut\)return false;const date=String\(vehicle\.checkedOutAt\|\|''\)\.slice\(0,10\),.*date>=previousStart&&date<currentStart/);
-  assert.match(main,/boardVehicles\(\)\.filter\(isVisibleBoardHistory\)\.reduce/);
+  assert.match(main,/visibleDashboardVehicles\(\)\.filter\(isVisibleBoardHistory\)\.reduce/);
   assert.match(main,/status==='checked-out'&&closed&&!\(checkedOut&&previousMonth\)/);
 });
 
-test('현황판 상단 차량 대수는 출고 차량을 제외한다',()=>{
-  assert.match(main,/vehicles=boardVehicles\(\)\.filter\(vehicle=>!vehicle\.isCheckedOut\)/);
+test('현황판 탭과 차량 집계에서 김지민대리를 숨기고 출고 차량은 상단 대수에서 제외한다',()=>{
+  assert.match(main,/isDashboardManagerVisible=manager=>manager\.trim\(\)!=='김지민대리'/);
+  assert.match(main,/visibleDashboardVehicles=\(\)=>boardVehicles\(\)\.filter\(vehicle=>isDashboardManagerVisible\(vehicle\.manager\)\)/);
+  assert.match(main,/categories\.filter\(\(\[id\]\)=>isDashboardManagerVisible\(id\)\)/);
+  assert.match(main,/vehicles=visibleDashboardVehicles\(\)\.filter\(vehicle=>!vehicle\.isCheckedOut\)/);
   assert.match(main,/boardCountLabel=\(count,hasPinned\)=>hasPinned\?`\$\{Math\.max\(0,count-1\)\}\+1`:String\(count\)/);
   assert.match(main,/<strong>\$\{boardCountLabel\(vehicles\.length,vehicles\.some\(isPinnedBoardVehicle\)\)\}<small>대<\/small><\/strong>/);
   assert.match(main,/data-manager-count>\$\{boardCountLabel\(cars\.length,cars\.some\(isPinnedBoardVehicle\)\)\}대/);
