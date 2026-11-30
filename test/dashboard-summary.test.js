@@ -113,6 +113,7 @@ test('주차 차량과 상품화 차량을 분리해 다섯 개 통계 카드로
 });
 
 test('전체 자리와 빈 자리 카드는 합계 오른쪽에 층별 자리 수를 줄바꿈해 표시한다',()=>{
+  assert.match(main,/floorCounts=parkingZones\.filter\(zone=>zone\.id!=='b3'\)\.map/);
   assert.match(main,/extraCapacity=zone\.id==='pillar11'\?pillar11ExtraLabels\.size:zone\.id==='tower'\?parkingLayouts\.tower\.collapsedVisibleLimit-baseCapacity:0/);
   assert.match(main,/baseCapacity=zone\.id==='tower'\?parkingLayouts\.tower\.collapsedBaseCapacity:zone\.id==='pillar11'\?layoutCapacity-pillar11ExtraLabels\.size:layoutCapacity/);
   assert.match(main,/capacity=baseCapacity\+extraCapacity/);
