@@ -65,17 +65,17 @@ test('B3층 E16~I16과 E17~I17 사이에 19번기둥 노란 실선을 표시한�
   assert.match(expanded,/class="parking-pillar-divider" style="grid-column:4\/span 5;grid-row:18"[^>]*><span>19번기둥<\/span>/);
 });
 
-test('새싹타워는 접으면 다른 구역과 같은 크기로 5칸씩 4행 표시하고 펼치면 X 구역을 유지한다',()=>{
+test('새싹타워는 접으면 다른 구역과 같은 크기로 5칸씩 3행 표시하고 펼치면 X 구역을 유지한다',()=>{
   const collapsed=renderParkingMap(parkingLayouts.tower,[],new Set(),{zoneId:'tower',expanded:false});
   const expanded=renderParkingMap(parkingLayouts.tower,[],new Set(),{zoneId:'tower',expanded:true});
-  assert.equal((collapsed.match(/class="parking-cell is-vacant is-virtual/g)||[]).length,20);
+  assert.equal((collapsed.match(/class="parking-cell is-vacant is-virtual/g)||[]).length,15);
   assert.match(collapsed,/aria-label="D07 빈 자리"[^>]*><small class="parking-space-number">04<\/small>/);
   assert.match(collapsed,/aria-label="M07 빈 자리"[^>]*><small class="parking-space-number">34<\/small>/);
   assert.match(collapsed,/aria-label="D17 빈 자리"[^>]*><small class="parking-space-number">01<\/small>/);
   assert.doesNotMatch(collapsed,/aria-label="G14 빈 자리"/);
   assert.doesNotMatch(collapsed,/class="map-row"|>B5층<\/b>|>B6층<\/b>/);
   assert.doesNotMatch(collapsed,/class="map-column"/);
-  assert.match(collapsed,/--map-columns:5;--map-rows:4;--map-header-rows:0;--cell-width:62px/);
+  assert.match(collapsed,/--map-columns:5;--map-rows:3;--map-header-rows:0;--cell-width:62px/);
   assert.match(collapsed,/class="parking-map-grid has-no-column-header has-no-row-label"/);
   assert.match(collapsed,/data-toggle-map="tower"[^>]*aria-expanded="false"/);
   assert.match(expanded,/class="map-column"[^>]*>M<\/b>/);
@@ -125,11 +125,21 @@ test('새싹타워 접기 상태는 층 구분 없이 모든 주차 차량을 �
     {id:'b6-car',label:'G14',plate:'34나5678',model:'쏘나타',alerts:[]},
   ];
   const html=renderParkingMap(parkingLayouts.tower,spots,undefined,{zoneId:'tower',expanded:false});
-  assert.equal((html.match(/class="parking-cell/g)||[]).length,20);
+  assert.equal((html.match(/class="parking-cell/g)||[]).length,15);
   assert.ok(html.indexOf('aria-label="L01 12가1234 주차 중"')<html.indexOf('aria-label="D07 빈 자리"'));
-  assert.ok(html.indexOf('aria-label="G14 34나5678 주차 중"')<html.indexOf('aria-label="D17 빈 자리"'));
+  assert.doesNotMatch(html,/aria-label="D17 빈 자리"/);
   assert.ok(html.indexOf('aria-label="G14 34나5678 주차 중"')<html.indexOf('aria-label="D07 빈 자리"'));
   assert.match(html,/grid-row:1\/span 1[^>]*aria-label="L01 12가1234 주차 중"[\s\S]*grid-row:1\/span 1[^>]*aria-label="G14 34나5678 주차 중"/);
+});
+
+test('새싹타워 차량 5대가 주차되면 추가 10개 빈자리에 6층과 같은 배경을 표시한다',()=>{
+  const labels=['D07','D08','E01','F01','I01'];
+  const spots=labels.map((label,index)=>({id:`parked-${index}`,label,plate:`12가123${index}`,alerts:[]}));
+  spots.push({id:'available',label:'J01',plate:'',alerts:[]});
+  const html=renderParkingMap(parkingLayouts.tower,spots,undefined,{zoneId:'tower',expanded:false});
+  assert.equal((html.match(/class="parking-cell is-occupied/g)||[]).length,5);
+  assert.equal((html.match(/class="parking-cell is-vacant(?: is-virtual)? is-company-tint"/g)||[]).length,10);
+  assert.match(html,/class="parking-cell is-vacant is-company-tint" data-spot="available"/);
 });
 
 test('새싹타워 차량 20대는 접기 상태에서 5칸씩 4행으로 표시한다',()=>{

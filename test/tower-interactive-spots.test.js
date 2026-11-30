@@ -28,7 +28,7 @@ test('대상 주차면은 접기와 펼치기 화면에서 클릭 가능한 버�
   const collapsed=renderParkingMap(parkingLayouts.tower,spots,undefined,{zoneId:'tower',expanded:false});
   const expanded=renderParkingMap(parkingLayouts.tower,spots,undefined,{zoneId:'tower',expanded:true});
   for(const label of targets)assert.match(expanded,new RegExp(`<button[^>]+data-spot="target-${label}"`));
-  assert.equal((collapsed.match(/class="parking-cell/g)||[]).length,20);
+  assert.equal((collapsed.match(/class="parking-cell/g)||[]).length,15);
   assert.match(collapsed,/data-spot="target-K01" draggable="true"/);
   assert.doesNotMatch(collapsed,/data-spot="target-A24"/);
 });
@@ -42,5 +42,6 @@ test('펼치기는 실제 B6 좌표를 유지하고 접기는 빈 앞번호를 �
   const expanded=renderParkingMap(parkingLayouts.tower,spots,undefined,{zoneId:'tower',expanded:true});
   assert.match(expanded,/data-spot="b6-01"[^>]*aria-label="D17 빈 자리"/);
   assert.match(expanded,/data-spot="b6-20" draggable="true"[^>]*aria-label="E14 12가2020 주차 중"/);
-  assert.ok(collapsed.indexOf('data-spot="b6-20"')<collapsed.indexOf('data-spot="b6-01"'));
+  assert.match(collapsed,/data-spot="b6-20" draggable="true"[^>]*grid-row:1/);
+  assert.doesNotMatch(collapsed,/data-spot="b6-01"/);
 });

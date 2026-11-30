@@ -113,10 +113,10 @@ test('주차 차량과 상품화 차량을 분리해 다섯 개 통계 카드로
 });
 
 test('전체 자리와 빈 자리 카드는 합계 오른쪽에 층별 자리 수를 줄바꿈해 표시한다',()=>{
-  assert.match(main,/extraCapacity=zone\.id==='pillar11'\?pillar11ExtraLabels\.size:zone\.id==='tower'\?10:0/);
-  assert.match(main,/baseCapacity=zone\.id==='tower'\?20:zone\.id==='pillar11'\?layoutCapacity-pillar11ExtraLabels\.size:layoutCapacity/);
+  assert.match(main,/extraCapacity=zone\.id==='pillar11'\?pillar11ExtraLabels\.size:zone\.id==='tower'\?parkingLayouts\.tower\.collapsedVisibleLimit-baseCapacity:0/);
+  assert.match(main,/baseCapacity=zone\.id==='tower'\?parkingLayouts\.tower\.collapsedBaseCapacity:zone\.id==='pillar11'\?layoutCapacity-pillar11ExtraLabels\.size:layoutCapacity/);
   assert.match(main,/capacity=baseCapacity\+extraCapacity/);
-  assert.match(main,/baseEmpty=Math\.max\(0,baseCapacity-baseOccupied\),extraEmpty=zone\.id==='pillar11'\?Math\.max\(0,extraCapacity-extraOccupied\):extraCapacity,empty=baseEmpty\+extraEmpty/);
+  assert.match(main,/baseEmpty=Math\.max\(0,baseCapacity-baseOccupied\),extraEmpty=Math\.max\(0,extraCapacity-extraOccupied\),empty=baseEmpty\+extraEmpty/);
   assert.match(main,/empty,baseEmpty,extraEmpty/);
   assert.match(main,/baseEmptyTotal=floorCounts\.reduce\(\(sum,floor\)=>sum\+floor\.baseEmpty,0\)/);
   assert.match(main,/extraEmptyTotal=floorCounts\.reduce\(\(sum,floor\)=>sum\+floor\.extraEmpty,0\)/);
@@ -156,12 +156,12 @@ test('전체 자리와 빈 자리 카드는 합계 오른쪽에 층별 자리 �
 test('6층은 비활성 6칸을 제외한 기본 25자리와 추가 5자리로 분리하고 새싹 통계도 유지한다',()=>{
   assert.match(main,/layoutCapacity=parkingCapacity\(parkingLayouts\[zone\.id\]\)/);
   assert.match(main,/pillar11ExtraLabels=new Set\(\['E15','F15','G15','H15','I15'\]\)/);
-  assert.match(main,/baseCapacity=zone\.id==='tower'\?20:zone\.id==='pillar11'\?layoutCapacity-pillar11ExtraLabels\.size:layoutCapacity/);
-  assert.match(main,/extraCapacity=zone\.id==='pillar11'\?pillar11ExtraLabels\.size:zone\.id==='tower'\?10:0/);
-  assert.match(main,/extraOccupied=zone\.id==='pillar11'\?occupiedSpots\.filter\(spot=>pillar11ExtraLabels\.has\(normalizePosition\(spot\.label\)\)\)\.length:0/);
-  assert.match(main,/baseOccupied=zone\.id==='pillar11'\?occupied-extraOccupied:occupied/);
+  assert.match(main,/baseCapacity=zone\.id==='tower'\?parkingLayouts\.tower\.collapsedBaseCapacity:zone\.id==='pillar11'\?layoutCapacity-pillar11ExtraLabels\.size:layoutCapacity/);
+  assert.match(main,/extraCapacity=zone\.id==='pillar11'\?pillar11ExtraLabels\.size:zone\.id==='tower'\?parkingLayouts\.tower\.collapsedVisibleLimit-baseCapacity:0/);
+  assert.match(main,/extraOccupied=zone\.id==='pillar11'\?occupiedSpots\.filter\(spot=>pillar11ExtraLabels\.has\(normalizePosition\(spot\.label\)\)\)\.length:zone\.id==='tower'\?Math\.max\(0,occupied-baseCapacity\):0/);
+  assert.match(main,/baseOccupied=occupied-extraOccupied/);
   assert.match(main,/baseEmpty=Math\.max\(0,baseCapacity-baseOccupied\)/);
-  assert.match(main,/extraEmpty=zone\.id==='pillar11'\?Math\.max\(0,extraCapacity-extraOccupied\):extraCapacity/);
+  assert.match(main,/extraEmpty=Math\.max\(0,extraCapacity-extraOccupied\)/);
   assert.match(main,/empty=floorCounts\.reduce\(\(sum,floor\)=>sum\+floor\.empty,0\)/);
 });
 

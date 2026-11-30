@@ -48,7 +48,15 @@ export function renderParkingMap(layout,spots,visibleIds=new Set(spots.map(spot=
     const gridRow=gridRowByActual.get(row);
     const collapsedGroupRow=collapsedGroupRows?.[row-1];
     if(showRowLabels)cells.push(`<b class="map-row" style="grid-column:1;grid-row:${gridRow}" aria-hidden="true">${escapeHtml(collapsedGroupRow?.label||layout.rowLabels?.[row]||String(row).padStart(2,'0'))}</b>`);
-    if(collapsedGroupRow){for(const [index,item] of collapsedGroupRow.items.entries()){const number=towerParkingLabel(item.position).split(' ').at(-1);cells.push(parkingCell(item.position,item.spot,!item.spot||visibleIds.has(item.spot.id),index+(hasRowLabelColumn?1:0),gridRow,1,1,false,number));}continue;}
+    if(collapsedGroupRow){
+      for(const [index,item] of collapsedGroupRow.items.entries()){
+        const number=towerParkingLabel(item.position).split(' ').at(-1);
+        const slotIndex=(row-1)*baseColumns+index;
+        const tinted=slotIndex>=(layout.collapsedBaseCapacity??Infinity);
+        cells.push(parkingCell(item.position,item.spot,!item.spot||visibleIds.has(item.spot.id),index+(hasRowLabelColumn?1:0),gridRow,1,1,tinted,number));
+      }
+      continue;
+    }
     const rowEndColumn=sideBySide&&row>splitAfterRow?secondEndColumn:endColumn;
     for(let column=startColumn;column<=rowEndColumn;column+=1){
       const code=`${PARKING_COLUMNS[column-1]}${String(row).padStart(2,'0')}`,overrideCode=collapsed?normalizePosition(layout.collapsedPositionOverrides?.[code]):'',match=overrideCode?null:areaAt(effectiveLayout,column,row);
