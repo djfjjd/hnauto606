@@ -109,7 +109,10 @@ test('모든 주차 도면 Cell은 가독성 크기로 표시한다',()=>{
   assert.match(css,/vehicle-color-black span,.parking-cell\.is-occupied:not\(\.has-alert\)\.vehicle-color-gray span,.parking-cell\.is-occupied:not\(\.has-alert\)\.vehicle-color-red span,.parking-cell\.is-occupied:not\(\.has-alert\)\.vehicle-color-blue span\{color:#fff!important\}/);
 });
 
-test('전체 보기에서 6층 아래 B3가 있던 자리에 B5를 배치한다',()=>{
+test('전체 보기에서 6층과 B5, 옥상과 새싹을 같은 간격의 두 열로 배치한다',()=>{
+  assert.match(main,/class="parking-overview-column">\$\{renderMap\('pillar11'\)\}\$\{renderMap\('b5'\)\}/);
+  assert.match(main,/class="parking-overview-column">\$\{renderMap\('roof'\)\}\$\{towerExpanded\?'':tower\}/);
+  assert.match(css,/\.parking-overview-column\{display:grid;grid-template-columns:minmax\(0,1fr\);grid-column:span 3;gap:inherit;min-width:0\}/);
   assert.match(css,/data-map-zone="pillar11"\]\{grid-column:1\/span 3;grid-row:1\}/);
   assert.match(css,/data-map-zone="roof"\]\{grid-column:4\/span 3;grid-row:1\/span 2\}/);
   assert.match(css,/data-map-zone="b5"\]\{grid-column:1\/span 3;grid-row:2\}/);
