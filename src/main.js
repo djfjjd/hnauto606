@@ -162,7 +162,18 @@ const boardClosedDate=vehicle=>String(vehicle.isContracted?vehicle.contractedAt:
 const isClosedBoardVehicle=vehicle=>Boolean(vehicle.isCheckedOut||vehicle.isContracted);
 const isVisibleBoardHistory=vehicle=>{if(!isClosedBoardVehicle(vehicle))return true;const date=boardClosedDate(vehicle),{previousStart}=dashboardMonthWindow();return Boolean(date&&date>=previousStart);};
 const isPreviousMonthBoardVehicle=vehicle=>{if(!vehicle.isCheckedOut)return false;const date=String(vehicle.checkedOutAt||'').slice(0,10),{previousStart,currentStart}=dashboardMonthWindow();return Boolean(date&&date>=previousStart&&date<currentStart);};
-function boardGroups(){return Object.entries(visibleDashboardVehicles().filter(isVisibleBoardHistory).reduce((groups,vehicle)=>{const name=vehicle.manager.trim()||'담당자 미지정';if(state.managerFilter!=='all'&&name!==state.managerFilter)return groups;(groups[name]??=[]).push(vehicle);return groups;},{})).map(([manager,cars])=>[manager,cars.sort((a,b)=>Number(isPinnedBoardVehicle(b))-Number(isPinnedBoardVehicle(a))||(a.boardOrder||Number.MAX_SAFE_INTEGER)-(b.boardOrder||Number.MAX_SAFE_INTEGER)||a.plate.localeCompare(b.plate,'ko'))]).sort(([a],[b])=>{const ai=MANAGER_ORDER.indexOf(a),bi=MANAGER_ORDER.indexOf(b);return(ai<0?999:ai)-(bi<0?999:bi)||a.localeCompare(b,'ko');});}
+function boardGroups(){
+ const {currentStart}=dashboardMonthWindow();
+ const isCarriedOverContract=vehicle=>{
+  const date=boardClosedDate(vehicle);
+  return Boolean(vehicle.isContracted&&date&&date<currentStart);
+ };
+ const compareVehicles=(a,b)=>Number(isPinnedBoardVehicle(b))-Number(isPinnedBoardVehicle(a))
+  ||Number(isCarriedOverContract(b))-Number(isCarriedOverContract(a))
+  ||(a.boardOrder||Number.MAX_SAFE_INTEGER)-(b.boardOrder||Number.MAX_SAFE_INTEGER)
+  ||a.plate.localeCompare(b.plate,'ko');
+ return Object.entries(visibleDashboardVehicles().filter(isVisibleBoardHistory).reduce((groups,vehicle)=>{const name=vehicle.manager.trim()||'담당자 미지정';if(state.managerFilter!=='all'&&name!==state.managerFilter)return groups;(groups[name]??=[]).push(vehicle);return groups;},{})).map(([manager,cars])=>[manager,cars.sort(compareVehicles)]).sort(([a],[b])=>{const ai=MANAGER_ORDER.indexOf(a),bi=MANAGER_ORDER.indexOf(b);return(ai<0?999:ai)-(bi<0?999:bi)||a.localeCompare(b,'ko');});
+}
 const BOARD_PAGE_SIZE=10;
 function updateDashboardGroup(group,query=''){
  const manager=group.dataset.manager,status=state.managerStatusFilters[manager]||'all',rows=[...group.querySelectorAll('[data-board-search]')],matches=rows.filter(row=>{const checkedOut=row.classList.contains('is-checked-out'),closed=checkedOut||row.classList.contains('is-contracted'),previousMonth=row.dataset.boardPreviousMonth==='true';return matchesSearchTerms([row.dataset.boardSearch],query)&&((status==='all'&&!(checkedOut&&previousMonth))||(status==='active'&&!checkedOut)||(status==='checked-out'&&closed&&!(checkedOut&&previousMonth))||(status==='previous-month'&&checkedOut&&previousMonth));}),editableMatches=matches.filter(row=>row.dataset.boardPinned!=='true'),pages=Math.max(1,Math.ceil(editableMatches.length/BOARD_PAGE_SIZE)),page=Math.min(pages,Math.max(1,Number(state.managerPages[manager]||1))),start=(page-1)*BOARD_PAGE_SIZE,expanded=state.expandedManagers.has(manager);
