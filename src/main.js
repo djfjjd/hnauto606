@@ -53,7 +53,7 @@ const productizationLocation=note=>{const type=String(note||'').match(/^\[(성�
 const productizationHistoryItem=note=>{const match=String(note||'').match(/^\[(하부세차|광택|판금|덴트|카센터(?:\(기타\))?)\]\s*(.*)$/);if(!match)return'';const type=match[1].replace('(기타)',''),detail=match[2].trim();if(type==='판금'){const body=detail.match(/^(\d+)개\s*·\s*(.+)$/);return body?`${body[2]} ${body[1]}판 판금`:detail?`${detail} 판금`:'판금';}if(type==='덴트'){const repair=detail.split(' · 비용 ')[0].trim();return repair?`${repair} 덴트`:'덴트';}if(type==='하부세차')return type;return detail?`${detail} ${type}`:type;};
 const productizationHistory=notes=>{const latestOnly=new Set;return String(notes||'').split('|||HISTORY|||').filter(note=>{const type=String(note).match(/^\[(판금|광택)\]/)?.[1];if(!type)return true;if(latestOnly.has(type))return false;latestOnly.add(type);return true;}).map(productizationHistoryItem).filter(Boolean).join(' / ');};
 const mapUnassigned=v=>{const productizationNotes=v.productization_notes||v.latest_movement_note,latestProductization=String(productizationNotes||'').split('|||HISTORY|||')[0],productization=productizationLocation(latestProductization),repair=productization==='상품화(카센터)'?repairDescription(v.repair_note):'',date=String(v.latest_productization_date||'').slice(5,10).replace('-','/');return{id:`queue-${v.vehicle_id}`,vehicleId:v.vehicle_id,vehicleVersion:v.vehicle_version,plate:v.plate,model:v.model||'',modelYear:v.model_year||'',mileage:v.mileage||'',color:normalizeVehicleColor(v.color),options:v.options||'',manager:v.manager||'',boardOrder:Number(v.board_order)||0,memo:v.memo||'',boardChecks:boardCheckValues(v),performanceDate:v.performance_service_date||'',reperformanceDate:v.reperformance_service_date||'',polishingVendor:String(v.polishing_note||'').match(/^\[광택\]\s*(스타|신화|주유소세차)/)?.[1]||'',...bodyworkDetails(v.bodywork_note),repairDescription:repairDescription(v.repair_note),checkedInAt:v.checked_in_at||'',alerts:[],zone:'차량 현황판',label:repair?`${productization}_${repair}`:productization||'주차 미배정',productizationDate:productization?date:'',productizationHistory:productizationHistory(productizationNotes),isUnassigned:true};};
-const mapCheckedOut=v=>({...mapUnassigned(v),id:`checked-out-${v.vehicle_id}`,currentSpotId:v.current_spot_id||null,checkedOutAt:v.checked_out_at||'',alerts:Array.isArray(v.alerts)?v.alerts:JSON.parse(v.alerts||'[]'),isUnassigned:false,isCheckedOut:true,zone:'출고',label:'출고 완료'});
+const mapCheckedOut=v=>({...mapUnassigned(v),id:`checked-out-${v.vehicle_id}`,currentSpotId:v.current_spot_id||null,checkedOutAt:v.checked_out_at||'',contractedAt:v.contracted_at||'',alerts:Array.isArray(v.alerts)?v.alerts:JSON.parse(v.alerts||'[]'),isUnassigned:false,isCheckedOut:true,zone:'출고',label:'출고 완료'});
 const isCheckedOutSearchVehicle=vehicle=>vehicle.isCheckedOut&&!vehicle.currentSpotId&&state.checkedOut.includes(vehicle);
 const selectedParkingVehicle=()=>state.spots.find(vehicle=>vehicle.id===state.selected)||state.checkedOut.find(vehicle=>vehicle.id===state.selected);
 const applyVehicleContracts=(vehicles,contracts)=>{const contractDates=new Map((contracts||[]).map(item=>[item.vehicle_id,item.contracted_at]));return vehicles.map(vehicle=>contractDates.has(vehicle.vehicleId)?{...vehicle,isContracted:true,isCheckedOut:false,contractedAt:contractDates.get(vehicle.vehicleId)||''}:vehicle);};
@@ -165,8 +165,10 @@ const isPreviousMonthBoardVehicle=vehicle=>{if(!vehicle.isCheckedOut)return fals
 function boardGroups(){
  const {currentStart}=dashboardMonthWindow();
  const isCarriedOverContract=vehicle=>{
-  const date=boardClosedDate(vehicle);
-  return Boolean(vehicle.isContracted&&date&&date<currentStart);
+  const contractDate=String(vehicle.contractedAt||'').slice(0,10);
+  const checkoutMonth=String(vehicle.checkedOutAt||'').slice(0,7);
+  const monthStart=vehicle.isCheckedOut&&checkoutMonth?`${checkoutMonth}-01`:currentStart;
+  return Boolean((vehicle.isContracted||vehicle.isCheckedOut)&&contractDate&&contractDate<monthStart);
  };
  const compareVehicles=(a,b)=>Number(isPinnedBoardVehicle(b))-Number(isPinnedBoardVehicle(a))
   ||Number(isCarriedOverContract(b))-Number(isCarriedOverContract(a))

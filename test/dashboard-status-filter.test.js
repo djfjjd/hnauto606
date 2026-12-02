@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {runInNewContext} from 'node:vm';
 
 const main=readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
 const css=readFileSync(new URL('../src/style.css',import.meta.url),'utf8');
@@ -46,4 +47,26 @@ test('현황판 탭과 차량 집계에서 김지민대리를 숨기고 출고 �
   assert.match(main,/<strong>\$\{boardCountLabel\(vehicles\.length,vehicles\.some\(isPinnedBoardVehicle\)\)\}<small>대<\/small><\/strong>/);
   assert.match(main,/data-manager-count>\$\{boardCountLabel\(cars\.length,cars\.some\(isPinnedBoardVehicle\)\)\}대/);
   assert.match(main,/boardCountLabel\(matches\.length,matches\.some\(row=>row\.dataset\.boardPinned==='true'\)\)/);
+});
+
+
+test('이월 계약 차량을 출고해도 담당자 내 순번을 유지한다',()=>{
+  const sorting=main.slice(main.indexOf('function boardGroups(){'),main.indexOf('const BOARD_PAGE_SIZE='));
+  const first={plate:'1',manager:'대표님',boardOrder:1};
+  const carried={plate:'8',manager:'대표님',boardOrder:8,contractedAt:'2026-11-28',isContracted:true};
+  const other={plate:'9',manager:'대표님',boardOrder:9,contractedAt:'2026-11-30',isContracted:true};
+  const checkout=(vehicle,date)=>({...vehicle,isContracted:false,isCheckedOut:true,checkedOutAt:date});
+  const order=vehicles=>runInNewContext(sorting+";boardGroups()[0][1].map(vehicle=>vehicle.plate).join(',')",{
+    dashboardMonthWindow:()=>({currentStart:'2026-12-01'}),
+    visibleDashboardVehicles:()=>vehicles,
+    isPinnedBoardVehicle:()=>false,
+    isVisibleBoardHistory:()=>true,
+    state:{managerFilter:'all'},
+    MANAGER_ORDER:['대표님'],
+  });
+
+  assert.equal(order([first,carried,other]),'8,9,1');
+  assert.equal(order([first,checkout(carried,'2026-12-02'),other]),'8,9,1');
+  assert.equal(order([first,carried,checkout(other,'2026-12-02')]),'8,9,1');
+  assert.equal(order([first,checkout({...carried,contractedAt:'2026-12-01'},'2026-12-02')]),'1,8');
 });
