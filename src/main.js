@@ -316,8 +316,77 @@ async function installPartnerMapIcons(){const list=document.querySelector('[data
 function bindInternalViewNavigation(){document.querySelectorAll('.header-dashboard-link,.board-nav a[href="/"],.brand[href="/"]').forEach(link=>link.addEventListener('click',event=>{event.preventDefault();location.replace(link.getAttribute('href'));}));}
 function configureFooter(){let footer=document.querySelector('footer');if(!footer){footer=document.createElement('footer');app.append(footer);}footer.innerHTML='<strong class="footer-brand"><span class="sr-only">(주)하나오토</span></strong><div class="company-info"><span>대표자 : 하성은</span><span>사업자번호 : 773-88-03383</span><span>주소 : 서울특별시 강서구 양천로53길 30, 606호</span></div>';}
 function syncMobileControlScale(){const scale=Math.max(.25,window.visualViewport?.scale||1),fontSize=Math.min(36,Math.max(18,Math.ceil(16/scale))),value=`${fontSize}px`;document.documentElement.style.setProperty('--mobile-control-font-size',value);document.querySelector('.modal')?.style.setProperty('--modal-control-font-size',value);}
-async function subscribeNotifications(force=false){if(!requireBackend())throw new Error('데이터베이스 연결이 필요합니다.');if(!('serviceWorker'in navigator)||!('PushManager'in window))throw new Error('이 브라우저에서는 푸시 알림을 지원하지 않습니다.');const permission=await Notification.requestPermission();if(permission!=='granted')throw new Error('알림 권한이 허용되지 않았습니다.');const registration=await navigator.serviceWorker.register('/sw.js');let subscription=await registration.pushManager.getSubscription();if(force&&subscription){await api('push/subscribe',{method:'DELETE',body:JSON.stringify({endpoint:subscription.endpoint})});await subscription.unsubscribe();subscription=null;}if(!subscription){const {publicKey}=await api('push/public-key');if(!publicKey)throw new Error('VAPID 공개키가 아직 설정되지 않았습니다.');const bytes=Uint8Array.from(atob(publicKey.replace(/-/g,'+').replace(/_/g,'/').padEnd(Math.ceil(publicKey.length/4)*4,'=')),char=>char.charCodeAt(0));subscription=await registration.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:bytes});}await api('push/subscribe',{method:'POST',body:JSON.stringify(subscription)});return force?'알림을 다시 구독했습니다.':'알림을 허용했습니다.';}
-async function sendTestNotification(){if(!('serviceWorker'in navigator)||!('Notification'in window))throw new Error('이 브라우저에서는 알림을 지원하지 않습니다.');const permission=await Notification.requestPermission();if(permission!=='granted')throw new Error('알림 권한이 허용되지 않았습니다.');const registration=await navigator.serviceWorker.register('/sw.js');try{await subscribeNotifications(false);const result=await api('push/test',{method:'POST',body:'{}'});return result.message;}catch{await registration.showNotification('(주)하나오토 테스트 알림',{body:'테스트알림입니다.',tag:'hana-auto-test',data:{url:'/'}});return '테스트 알림을 표시했습니다.';}}
+async function waitForNotificationStep(action,timeoutMessage,timeoutMs=15000){
+  const controller=new AbortController();
+  let timer;
+  const timeout=new Promise((_,reject)=>{
+    timer=setTimeout(()=>{
+      reject(new Error(timeoutMessage));
+      controller.abort();
+    },timeoutMs);
+  });
+  try{
+    return await Promise.race([action(controller.signal),timeout]);
+  }finally{
+    clearTimeout(timer);
+  }
+}
+
+async function notificationRegistration(){
+  if(!('serviceWorker' in navigator)||!('Notification' in window))throw new Error('이 브라우저에서는 알림을 지원하지 않습니다.');
+  const permission=Notification.permission==='default'
+    ?await waitForNotificationStep(()=>Notification.requestPermission(),'알림 권한 확인 시간이 지났습니다. 브라우저의 알림 권한을 확인하고 다시 시도해 주세요.',60000)
+    :Notification.permission;
+  if(permission!=='granted')throw new Error('브라우저의 사이트 설정에서 알림을 허용해 주세요.');
+  return waitForNotificationStep(async()=>{
+    await navigator.serviceWorker.register('/sw.js');
+    return navigator.serviceWorker.ready;
+  },'알림 기능을 준비하지 못했습니다. 페이지를 새로고침하고 다시 시도해 주세요.');
+}
+
+function notificationApi(path,options={}){
+  return waitForNotificationStep(signal=>api(path,{...options,signal}),'알림 서버 응답 시간이 지났습니다. 잠시 뒤 다시 시도해 주세요.');
+}
+
+async function savePushSubscription(registration,force){
+  const subscriptionTimeout='푸시 구독 응답 시간이 지났습니다. 인터넷 연결과 브라우저 알림 설정을 확인하고 다시 시도해 주세요.';
+  const {pushManager}=registration;
+  let subscription=await waitForNotificationStep(()=>pushManager.getSubscription(),subscriptionTimeout);
+  if(force&&subscription){
+    await waitForNotificationStep(()=>subscription.unsubscribe(),subscriptionTimeout);
+    await notificationApi('push/subscribe',{method:'DELETE',body:JSON.stringify({endpoint:subscription.endpoint})});
+    subscription=null;
+  }
+  if(!subscription){
+    const {publicKey}=await notificationApi('push/public-key');
+    if(!publicKey)throw new Error('VAPID 공개키가 아직 설정되지 않았습니다.');
+    const base64=publicKey.replace(/-/g,'+').replace(/_/g,'/');
+    const applicationServerKey=Uint8Array.from(atob(base64.padEnd(Math.ceil(base64.length/4)*4,'=')),char=>char.charCodeAt(0));
+    subscription=await waitForNotificationStep(()=>pushManager.subscribe({userVisibleOnly:true,applicationServerKey}),subscriptionTimeout);
+  }
+  await notificationApi('push/subscribe',{method:'POST',body:JSON.stringify(subscription)});
+}
+
+async function subscribeNotifications(force=false){
+  if(!requireBackend())throw new Error('데이터베이스 연결이 필요합니다.');
+  if(!('PushManager' in window))throw new Error('이 브라우저에서는 푸시 알림을 지원하지 않습니다.');
+  const registration=await notificationRegistration();
+  await savePushSubscription(registration,force);
+  return force?'알림을 다시 구독했습니다.':'알림을 허용했습니다.';
+}
+
+async function sendTestNotification(){
+  const registration=await notificationRegistration();
+  try{
+    if(!state.backend||!('PushManager' in window))throw new Error('푸시 알림을 사용할 수 없습니다.');
+    await savePushSubscription(registration,false);
+    const result=await notificationApi('push/test',{method:'POST',body:'{}'});
+    return result.message;
+  }catch{
+    await waitForNotificationStep(()=>registration.showNotification('(주)하나오토 테스트 알림',{body:'테스트알림입니다.',tag:'hana-auto-test',data:{url:'/'}}),'테스트 알림을 표시하지 못했습니다. 휴대전화의 알림 설정을 확인해 주세요.');
+    return '기기에 테스트 알림을 표시했습니다. 서버 푸시 수신은 확인하지 못했습니다.';
+  }
+}
 function openNotificationSettings(){document.querySelector('.notification-settings-backdrop')?.remove();const backdrop=document.createElement('div');backdrop.className='modal-backdrop notification-settings-backdrop';backdrop.innerHTML='<section class="modal notification-settings" role="dialog" aria-modal="true" aria-labelledby="notification-title"><button class="modal-close" type="button" data-notification-close aria-label="알림 설정 닫기">×</button><h2 id="notification-title">알림 권한 설정</h2><p>차량 주차 위치가 변경되면 차량번호와 새 구역을 알려드립니다.</p><div class="notification-actions"><button type="button" data-notification-allow>알림 허용</button><button type="button" data-notification-resubscribe>알림 재구독</button><button type="button" data-notification-test>테스트 알림</button></div><p class="notification-status" role="status"></p></section>';document.body.append(backdrop);const status=backdrop.querySelector('.notification-status'),run=async action=>{status.textContent='처리 중…';backdrop.querySelectorAll('.notification-actions button').forEach(button=>button.disabled=true);try{status.textContent=await action();}catch(error){status.textContent=error.message;}finally{backdrop.querySelectorAll('.notification-actions button').forEach(button=>button.disabled=false);}};backdrop.querySelector('[data-notification-close]').onclick=()=>backdrop.remove();backdrop.addEventListener('click',event=>{if(event.target===backdrop)backdrop.remove();});backdrop.querySelector('[data-notification-allow]').onclick=()=>run(()=>subscribeNotifications(false));backdrop.querySelector('[data-notification-resubscribe]').onclick=()=>run(()=>subscribeNotifications(true));backdrop.querySelector('[data-notification-test]').onclick=()=>run(sendTestNotification);}
 function addFooterControls(){const controls=document.createElement('div');controls.className='footer-tools';controls.innerHTML='<a class="footer-icon print-page-link" href="/printpage" target="_blank" rel="noopener noreferrer" aria-label="인쇄 전용 페이지 새 탭에서 열기" title="인쇄 전용 페이지"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 8V3h10v5M7 17H5a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M7 14h10v7H7zM17 11h.01"/></svg></a><button class="footer-icon notify-button" aria-label="푸시 알림 설정" title="알림 설정"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg></button><a class="footer-icon admin-link" href="/admin" aria-label="관리자 설정" title="관리자 설정">⚙</a><span class="footer-version">ver. 1.0.7</span>';document.querySelector('footer')?.append(controls);controls.querySelector('.notify-button')?.addEventListener('click',openNotificationSettings);}
 function bindVehicleAvailability(){const form=document.querySelector('#vehicle-form'),button=form?.querySelector('[data-save-vehicle]');if(!form||!button)return;button.disabled=state.saving;}

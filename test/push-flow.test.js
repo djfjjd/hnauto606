@@ -1,8 +1,49 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {runInNewContext} from 'node:vm';
 
 const api=readFileSync(new URL('../functions/api/[[path]].js',import.meta.url),'utf8');
+const main=readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
+const notificationCode=main.slice(main.indexOf('async function waitForNotificationStep('),main.indexOf('function openNotificationSettings('));
+
+test('알림 구독은 서비스 워커가 활성화된 뒤 시작한다',async()=>{
+  let activateWorker;
+  const ready=new Promise(resolve=>{activateWorker=resolve;});
+  const requests=[];
+  const subscribe=runInNewContext(notificationCode+'\nsubscribeNotifications;',{
+    AbortController,setTimeout,clearTimeout,
+    requireBackend:()=>true,
+    window:{PushManager:{},Notification:{}},
+    Notification:{permission:'granted'},
+    navigator:{serviceWorker:{register:async()=>{},ready}},
+    api:async(path,options)=>{requests.push([path,options.method]);}
+  });
+  const result=subscribe();
+  await Promise.resolve();
+  assert.deepEqual(requests,[]);
+  activateWorker({pushManager:{getSubscription:async()=>({endpoint:'existing'})}});
+  assert.equal(await result,'알림을 허용했습니다.');
+  assert.deepEqual(requests,[['push/subscribe','POST']]);
+});
+
+test('알림 서버가 응답하지 않으면 대기를 종료하고 요청을 취소한다',async()=>{
+  let expire;
+  let requestSignal;
+  const notificationApi=runInNewContext(notificationCode+'\nnotificationApi;',{
+    AbortController,
+    setTimeout:callback=>{expire=callback;},
+    clearTimeout:()=>{},
+    api:(path,{signal})=>{
+      requestSignal=signal;
+      return new Promise(()=>{});
+    }
+  });
+  const result=notificationApi('push/public-key');
+  expire();
+  await assert.rejects(result,/알림 서버 응답 시간이 지났습니다/);
+  assert.equal(requestSignal.aborted,true);
+});
 
 test('푸시 알림 차종은 기본 두 단어, 두 번째 단어가 한 글자면 세 단어로 표시한다',()=>{
   assert.match(api,/const pushVehicleLabel=vehicle=>/);
