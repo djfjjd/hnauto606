@@ -58,13 +58,13 @@ test('확인 필요 차량이 6대 이상이면 5대와 더보기를 표시하�
 test('모바일은 확인 필요 카드의 차량 목록을 숨기고 카드 전체로 팝업을 연다',()=>{
   assert.match(main,/t==='amber'\?' data-attention-card role="button" tabindex="0"'/);
   assert.match(main,/const attentionCard=document\.querySelector\('\[data-attention-card\]'\),openAttentionCard=\(\)=>\{if\(matchMedia\('\(max-width: 800px\)'\)\.matches\)showAttentionList\(\);\}/);
-  assert.match(main,/attentionCard\.onkeydown=event=>\{if\(event\.key==='Enter'\|\|event\.key===' '\)/);
+  assert.match(main,/attentionCard\.onkeydown=event=>\{if\(event\.target===attentionCard&&\(event\.key==='Enter'\|\|event\.key===' '\)/);
   assert.match(css,/@media\(max-width:800px\)\{\.metric\.amber\{cursor:pointer\}\.metric\.amber \.metric-details\{display:none\}\}/);
 });
 
 test('확인 필요 카드에 차량번호 네 자리와 실제 경고등 종류를 표시한다',()=>{
   assert.match(main,/const shortAttentionReason=reason=>reason==='재성능'\?reason:String\(reason\)\.replace\(\/\\s\*경고등\$\/,''\)\.replace\(\/\^냉각수부족\$\/,'냉각수'\)/);
-  assert.match(main,/String\(vehicle\.plate\)\.slice\(-4\).*vehicle\.reasons\.map\(shortAttentionReason\)\.join\('·'\)/);
+  assert.match(main,/String\(vehicle\.plate\)\.slice\(-4\).*vehicle\.reasons\.map\(shortAttentionReason\)\.map\(esc\)\.join\('·'\)/);
 });
 
 test('출고됐어도 주차구역에 남아 있고 경고등이 있으면 확인 필요에 포함한다',()=>{
@@ -82,8 +82,15 @@ test('확인 필요 전체 목록 오른쪽에 차량별 경고등 이미지를 
 
 test('점검 필요 전체 목록 차량을 선택하면 검색어를 입력하고 주차 칸을 강조한다',()=>{
   assert.match(main,/data-attention-vehicle="\$\{esc\(vehicle\.id\)\}" role="button" tabindex="0"/);
-  assert.match(main,/state\.query=vehicle\.plate;state\.zone='all';state\.selected=null;render\(\)/);
+  assert.match(main,/state\.query=vehicle\.plate;state\.zone=vehicle\.zoneId==='b3'\?'b3':'all';state\.filter='all';state\.selected=null;render\(\)/);
   assert.match(main,/cell\.classList\.add\('search-target'\)/);
-  assert.match(main,/target\?\.scrollIntoView\(\{behavior:'smooth',block:'center',inline:'center'\}\)/);
+  assert.match(main,/\(target\|\|document\.querySelector\('#search'\)\)\?\.scrollIntoView\(\{behavior:'smooth',block:'center',inline:'center'\}\)/);
   assert.match(css,/\.attention-vehicle-list article:hover,\.attention-vehicle-list article:focus-visible/);
+});
+
+test('점검 필요 카드 차량번호 버튼은 전체 목록과 같은 차량 검색을 실행한다',()=>{
+  assert.match(main,/data-attention-search="\$\{esc\(vehicle\.id\)\}"/);
+  assert.match(main,/querySelectorAll\('\[data-attention-search\]'\).*button\.dataset\.attentionSearch.*focusAttentionVehicle\(vehicle\)/);
+  assert.match(main,/focusVehicle=vehicle=>\{close\(\);focusAttentionVehicle\(vehicle\);\}/);
+  assert.match(main,/attentionCard\.onclick=event=>\{if\(!event\.target\.closest\('button'\)\)openAttentionCard\(\);\}/);
 });
