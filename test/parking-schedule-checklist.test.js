@@ -1,6 +1,7 @@
 import test from'node:test';
 import assert from'node:assert/strict';
 import fs from'node:fs';
+import {runInNewContext} from 'node:vm';
 
 const main=fs.readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
 const css=fs.readFileSync(new URL('../src/style.css',import.meta.url),'utf8');
@@ -68,7 +69,7 @@ test('완료일정 체크 해제는 일정에서 만든 미변경 신규 입고 
 
 test('왼쪽 일정 차량번호는 기존 캘린더 차량 상세 팝업을 연다',()=>{
   assert.match(main,/data-parking-schedule-record/);
-  assert.match(main,/<b>\$\{esc\(record\.plate\)\|\|'차량번호 미입력'\}<\/b><span>\$\{esc\(record\.manager\)\|\|'미지정'\}<\/span>/);
+  assert.match(main,/<b>\$\{esc\(record\.plate\)\|\|'차량번호 미입력'\}<\/b><span>\$\{esc\(parkingScheduleManagerLabel\(record\.manager\)\)\}<\/span>/);
   assert.match(main,/parkingScheduleModelLabel=model=>\{const words=String\(model\|\|'차종 미입력'\)\.trim\(\)\.split\(\/\\s\+\/\),wordCount=words\[1\]\?\.length===1\?\(words\[2\]\?\.length===1\?4:3\):2;return words\.slice\(0,wordCount\)\.join\(' '\);\}/);
   assert.match(main,/esc\(parkingScheduleModelLabel\(record\.model\)\)/);
   assert.match(css,/parking-schedule-check-plate\{[^}]*display:flex[^}]*gap:6px/);
@@ -85,4 +86,13 @@ test('일정 완료 상태를 DB에 저장하고 API로 변경한다',()=>{
   assert.match(migration,/ADD COLUMN calendar_completed_at TEXT/);
   assert.match(api,/calendar-completion/);
   assert.match(api,/calendar_completed_at=\?/);
+});
+
+test('왼쪽 일정 목록은 현황판 약칭을 사용하고 미등록 담당자 이름을 유지한다',()=>{
+  const source=main.slice(main.indexOf('const MANAGER_TABS='),main.indexOf('function managerOptions('));
+  const label=runInNewContext(source+';parkingScheduleManagerLabel');
+  assert.equal(label('대표님'),'대표님');
+  assert.equal(label('신석호 과장'),'신과장');
+  assert.equal(label('외부 담당자'),'외부 담당자');
+  assert.equal(label(''),'미지정');
 });
