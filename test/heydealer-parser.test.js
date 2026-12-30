@@ -31,10 +31,13 @@ test('헤이딜러 전체 복사문에서 거래 입력값을 추출한다',()=>
   });
 });
 
-test('헤이딜러 담당자를 차량 현황판의 네 가지 표준 이름으로 정규화한다',()=>{
+test('헤이딜러 담당자를 차량 현황판의 표준 이름으로 정규화한다',()=>{
   const parseManager=manager=>parseHeydealerText(`${manager}\n219더4124\nBMW 120i`).manager;
   assert.equal(parseManager('하성은 대표'),'대표님');
   assert.equal(parseManager('대표님'),'대표님');
+  assert.equal(parseManager('신석호 과장'),'신석호과장');
+  assert.equal(parseManager('신석호과장'),'신석호과장');
+  assert.equal(parseManager('신과장'),'신석호과장');
   assert.equal(parseManager('황정웅 대리'),'황정웅대리');
   assert.equal(parseManager('김지민 대리'),'김지민대리');
   assert.equal(parseManager('권용민 주임'),'권용민주임');
