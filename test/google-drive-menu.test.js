@@ -58,6 +58,7 @@ test('내부 월간 캘린더는 헤이딜러 차량과 법인 첨부파일을 �
   assert.match(main,/edit\.insertAdjacentHTML\('afterend',heydealerEditForm\(record\)\)/);
   assert.match(main,/api\(`heydealer\/\$\{record\.id\}`\,\{method:'PATCH'/);
   assert.match(main,/form\.querySelector\('\[data-heydealer-edit-cancel\]'\)\.onclick=/);
+  assert.ok(main.includes('<select name="manager" required>${managerOptions(record.manager)}</select>'));
   assert.match(main,/class="calendar-record-fields"/);
   assert.match(main,/\['옵션',record\.options\],\['입금계좌',record\.account\],\['차대금',record\.price\],\['특이사항',record\.customer_type\]/);
   assert.match(main,/class="calendar-option-output"/);

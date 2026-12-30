@@ -63,10 +63,27 @@ test('이월 계약 차량을 출고해도 담당자 내 순번을 유지한다'
     isVisibleBoardHistory:()=>true,
     state:{managerFilter:'all'},
     MANAGER_ORDER:['대표님'],
+    MANAGERS:['대표님'],
+    isDashboardManagerVisible:()=>true,
   });
 
   assert.equal(order([first,carried,other]),'8,9,1');
   assert.equal(order([first,checkout(carried,'2026-12-02'),other]),'8,9,1');
   assert.equal(order([first,carried,checkout(other,'2026-12-02')]),'8,9,1');
   assert.equal(order([first,checkout({...carried,contractedAt:'2026-12-01'},'2026-12-02')]),'1,8');
+});
+
+test('차량이 없는 담당자도 전체와 개별 탭에 표시한다',()=>{
+  const source=main.slice(main.indexOf('function boardGroups(){'),main.indexOf('const BOARD_PAGE_SIZE='));
+  const groups=managerFilter=>runInNewContext(source+';boardGroups()',{
+    state:{managerFilter},
+    dashboardMonthWindow:()=>({currentStart:'2026-12-01'}),
+    MANAGERS:['대표님','신과장','숨김'],
+    MANAGER_ORDER:['대표님','신과장','숨김','담당자 미지정'],
+    isDashboardManagerVisible:name=>name!=='숨김',
+    visibleDashboardVehicles:()=>[],
+    isVisibleBoardHistory:()=>true,
+  });
+  assert.equal(JSON.stringify(groups('all')),JSON.stringify([['대표님',[]],['신과장',[]]]));
+  assert.equal(JSON.stringify(groups('신과장')),JSON.stringify([['신과장',[]]]));
 });
